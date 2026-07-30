@@ -70,8 +70,8 @@ function LoginScreen({
           <p className="eyebrow">Acceso profesional</p>
           <h1>Expediente clínico seguro</h1>
           <p>
-            Inicia sesión con la cuenta profesional creada en Supabase para
-            consultar y registrar pacientes.
+            Ingresa con tus credenciales profesionales para acceder de forma
+            segura a tus pacientes y valoraciones clínicas.
           </p>
         </div>
         <form className="login-form" onSubmit={submit}>
@@ -297,7 +297,7 @@ export function VigShell() {
             <div className="top-actions">
               <div className="sync-badge">
                 <span className="sync-dot" />
-                Supabase conectado
+                Sesión clínica segura
               </div>
               <button
                 className="secondary-button"
@@ -491,3 +491,4 @@ export function VigShell() {
     </>
   );
 }
+
