@@ -1,0 +1,31 @@
+interface D1Result<T = unknown> {
+  results: T[];
+  success: boolean;
+  meta: Record<string, unknown>;
+}
+
+interface D1PreparedStatement {
+  bind(...values: unknown[]): D1PreparedStatement;
+  all<T = Record<string, unknown>>(): Promise<D1Result<T>>;
+  run<T = Record<string, unknown>>(): Promise<D1Result<T>>;
+}
+
+interface D1Database {
+  prepare(query: string): D1PreparedStatement;
+  batch<T = Record<string, unknown>>(
+    statements: D1PreparedStatement[],
+  ): Promise<Array<D1Result<T>>>;
+}
+
+interface Fetcher {
+  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+}
+
+declare module "cloudflare:workers" {
+  export const env: {
+    ASSETS: Fetcher;
+    IMAGES: unknown;
+    SUPABASE_URL: string;
+    SUPABASE_PUBLISHABLE_KEY: string;
+  };
+}

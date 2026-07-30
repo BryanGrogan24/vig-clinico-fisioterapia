@@ -1,6 +1,7 @@
 # VIG Clínico para Fisioterapia
 
-Aplicación web para registrar y consolidar la Valoración Integral Geriátrica orientada al trabajo fisioterapéutico.
+Aplicación web para registrar y consolidar la Valoración Integral Geriátrica
+orientada al trabajo fisioterapéutico.
 
 ## Funcionalidad
 
@@ -28,7 +29,8 @@ Ejecuta una vez:
 
 `supabase/migrations/202607290001_initial_clinical_schema.sql`
 
-Después crea el primer usuario desde **Authentication > Users** en Supabase. El registro público de cuentas permanece deshabilitado desde la interfaz.
+Después crea el primer usuario desde **Authentication > Users** en Supabase.
+El registro público de cuentas permanece deshabilitado desde la interfaz.
 
 ## Variables de Cloudflare
 
@@ -38,7 +40,8 @@ Configura estas variables tanto para producción como para vista previa:
 - `SUPABASE_PUBLISHABLE_KEY`
 - `NODE_VERSION=22`
 
-Nunca agregues la contraseña de PostgreSQL ni una clave `service_role` al repositorio o al navegador.
+Nunca agregues la contraseña de PostgreSQL ni una clave `service_role` al
+repositorio o al navegador.
 
 ## Desarrollo
 
@@ -58,8 +61,12 @@ npm run build:pages
 - directorio de salida: `dist/client`;
 - rama de producción: `main`.
 
-La dirección esperada, si el nombre continúa disponible, es `https://vig-clinico-fisio.pages.dev`.
+La dirección esperada, si el nombre continúa disponible, es
+`https://vig-clinico-fisio.pages.dev`.
 
 ## Advertencia clínica
 
-La aplicación funciona como apoyo para la valoración y documentación. Los resultados automatizados no sustituyen el juicio clínico, la evaluación médica ni los protocolos institucionales de protección de datos.
+La aplicación funciona como apoyo para la valoración y documentación. Los
+resultados automatizados no sustituyen el juicio clínico, la evaluación médica
+ni los protocolos institucionales de protección de datos.
+
