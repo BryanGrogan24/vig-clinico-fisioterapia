@@ -1,4 +1,12 @@
-import { cp, mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { basename, dirname, extname, resolve, sep } from "node:path";
 
 const root = process.cwd();
@@ -88,6 +96,80 @@ async function ensureReferencedAssetsExist() {
   }
 }
 
+function contentTypeFor(assetPath) {
+  const extension = extname(assetPath).toLowerCase();
+  return (
+    {
+      ".css": "text/css; charset=utf-8",
+      ".gif": "image/gif",
+      ".ico": "image/x-icon",
+      ".jpeg": "image/jpeg",
+      ".jpg": "image/jpeg",
+      ".js": "text/javascript; charset=utf-8",
+      ".json": "application/json; charset=utf-8",
+      ".png": "image/png",
+      ".svg": "image/svg+xml",
+      ".webp": "image/webp",
+      ".woff": "font/woff",
+      ".woff2": "font/woff2",
+    }[extension] ?? "application/octet-stream"
+  );
+}
+
+async function embedStaticAssetsInWorker() {
+  const assetsDirectory = resolve(pagesDirectory, "assets");
+  const assetFiles = await listFiles(assetsDirectory);
+  const embeddedAssets = {};
+
+  for (const assetFile of assetFiles) {
+    const relativePath = assetFile
+      .slice(pagesDirectory.length + 1)
+      .replaceAll(sep, "/");
+    embeddedAssets[`/${relativePath}`] = {
+      body: (await readFile(assetFile)).toString("base64"),
+      contentType: contentTypeFor(assetFile),
+    };
+  }
+
+  const workerSource = await readFile(workerEntry, "utf8");
+  const exportMarker = "export { worker_entry_default as default };";
+  if (!workerSource.includes(exportMarker)) {
+    throw new Error("Could not locate the generated Worker default export.");
+  }
+
+  const embeddedWorkerSource = workerSource.replace(
+    exportMarker,
+    `const __vigEmbeddedAssets = ${JSON.stringify(embeddedAssets)};
+function __vigDecodeAsset(base64) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+const __vigAppWorker = worker_entry_default;
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const asset = __vigEmbeddedAssets[url.pathname];
+    if (asset) {
+      return new Response(__vigDecodeAsset(asset.body), {
+        headers: {
+          "Cache-Control": "public, max-age=31536000, immutable",
+          "Content-Type": asset.contentType,
+        },
+      });
+    }
+    return __vigAppWorker.fetch(request, env, ctx);
+  },
+};`,
+  );
+
+  await writeFile(workerEntry, embeddedWorkerSource);
+  console.log(`Embedded ${assetFiles.length} static assets in the Pages Worker.`);
+}
+
 if (!generatedDeployConfig.startsWith(`${root}${sep}`)) {
   throw new Error("Refusing to clean a Wrangler path outside the project.");
 }
@@ -114,5 +196,6 @@ for (const entry of await readdir(serverDirectory, { withFileTypes: true })) {
 }
 
 await ensureReferencedAssetsExist();
+await embedStaticAssetsInWorker();
 
 console.log("Cloudflare Pages output prepared in dist/client.");
