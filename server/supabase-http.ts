@@ -3,6 +3,9 @@ import { env } from "cloudflare:workers";
 const ACCESS_COOKIE = "vig_access_token";
 const REFRESH_COOKIE = "vig_refresh_token";
 const REFRESH_MAX_AGE = 60 * 60 * 24 * 30;
+const DEFAULT_SUPABASE_URL = "https://yxdmqvizostkamawvscl.supabase.co";
+const DEFAULT_SUPABASE_PUBLISHABLE_KEY =
+  "sb_publishable_W7UBvy-yR8lKvCF0_65VEQ_GzR__tUY";
 
 type SupabaseUser = {
   id: string;
@@ -40,13 +43,9 @@ export class AuthenticationRequiredError extends Error {
 }
 
 function config() {
-  const url = env.SUPABASE_URL?.replace(/\/+$/, "");
-  const publishableKey = env.SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !publishableKey) {
-    throw new Error(
-      "Falta configurar SUPABASE_URL o SUPABASE_PUBLISHABLE_KEY en Cloudflare.",
-    );
-  }
+  const url = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, "");
+  const publishableKey =
+    env.SUPABASE_PUBLISHABLE_KEY || DEFAULT_SUPABASE_PUBLISHABLE_KEY;
   return { url, publishableKey };
 }
 
@@ -260,4 +259,3 @@ export async function supabaseRest<T>(
   }
   return payload as T;
 }
-
