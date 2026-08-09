@@ -10,7 +10,7 @@
     "build": "vinext build && node scripts/prepare-pages-output.mjs",
     "build:pages": "npm run build",
     "start": "vinext start",
-    "test": "node --experimental-strip-types --test tests/patient-domain.test.ts tests/clinical-calculations.test.ts",
+    "test": "node --experimental-strip-types --test tests/patient-domain.test.ts tests/clinical-calculations.test.ts tests/assessment-instruments.test.ts",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next"
   },
   "dependencies": {
