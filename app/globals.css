@@ -1135,23 +1135,7 @@ button {
 .subsection h4 {
   margin: 0 0 3px;
   color: var(--ink);
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.subsection p {
-  margin: 0;
-  color: #87969d;
-  font-size: 8.5px;
-}
-
-.checkbox-card {
-  display: flex;
-  gap: 11px;
-  align-items: flex-start;
-  padding: 14px;
-  border: 1px solid #d6e4e4;
+  font-family: Ge…67 tokens truncated…solid #d6e4e4;
   border-radius: 10px;
   background: #f7fbfa;
 }
@@ -1531,6 +1515,308 @@ button {
   margin: 10px 0 16px;
 }
 
+.evidence-note a,
+.clinical-field a,
+.instrument-result a {
+  color: var(--teal-deep);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.clinical-guidance {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.85fr) minmax(0, 1.5fr);
+  gap: 18px;
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid #c9dfdc;
+  border-radius: 12px;
+  background: #f4fbf9;
+}
+
+.clinical-guidance small,
+.functional-tests header small {
+  color: var(--teal-deep);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.8px;
+}
+
+.clinical-guidance h4,
+.functional-tests h4 {
+  margin: 5px 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.clinical-guidance p,
+.functional-tests header p {
+  margin: 0;
+  color: #657982;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.suggestion-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.suggestion-list article {
+  padding: 10px;
+  border: 1px solid #d8e9e6;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.suggestion-list strong,
+.suggestion-list span {
+  display: block;
+}
+
+.suggestion-list strong {
+  margin-bottom: 3px;
+  color: var(--teal-deep);
+  font-size: 9px;
+}
+
+.suggestion-list span {
+  color: #71858e;
+  font-size: 8px;
+  line-height: 1.4;
+}
+
+.assessment-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.assessment-toolbar strong,
+.assessment-toolbar span {
+  display: block;
+}
+
+.assessment-toolbar strong {
+  font-size: 10px;
+}
+
+.assessment-toolbar span {
+  margin-top: 2px;
+  color: #71858e;
+  font-size: 8px;
+}
+
+.segmented-control {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.segmented-control button {
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #657982;
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.segmented-control button.active {
+  background: var(--teal-deep);
+  color: #fff;
+}
+
+.instrument-list {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.instrument-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+}
+
+.instrument-card summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.instrument-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.instrument-card summary > div:first-child span,
+.instrument-card summary > div:first-child strong,
+.instrument-card summary > div:first-child small {
+  display: block;
+}
+
+.instrument-card summary > div:first-child span {
+  margin-bottom: 3px;
+  color: var(--teal-deep);
+  font-size: 7px;
+  font-weight: 850;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.instrument-card summary > div:first-child strong {
+  font-size: 11px;
+}
+
+.instrument-card summary > div:first-child small {
+  margin-top: 3px;
+  color: #71858e;
+  font-size: 8px;
+}
+
+.instrument-status {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.instrument-status em {
+  padding: 5px 7px;
+  border-radius: 999px;
+  background: #e6f5f1;
+  color: var(--teal-deep);
+  font-size: 7px;
+  font-style: normal;
+  font-weight: 850;
+}
+
+.instrument-status b {
+  min-width: 44px;
+  color: #657982;
+  font-size: 9px;
+  text-align: right;
+}
+
+.instrument-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(190px, 0.7fr);
+  gap: 14px;
+  padding: 14px;
+  border-top: 1px solid var(--line);
+  background: #fbfdfd;
+}
+
+.instrument-items {
+  display: grid;
+  gap: 8px;
+}
+
+.instrument-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 0.7fr);
+  gap: 10px;
+  align-items: center;
+}
+
+.instrument-item > span {
+  color: #526873;
+  font-size: 9px;
+  line-height: 1.35;
+}
+
+.instrument-item select {
+  width: 100%;
+  height: 37px;
+  padding: 0 9px;
+  border: 1px solid #cfdddf;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 8px;
+}
+
+.instrument-result {
+  align-self: start;
+  padding: 14px;
+  border: 1px solid #d8e9e6;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.instrument-result > small,
+.instrument-result > strong {
+  display: block;
+}
+
+.instrument-result > small {
+  color: #71858e;
+  font-size: 7px;
+  font-weight: 850;
+  letter-spacing: 0.5px;
+}
+
+.instrument-result > strong {
+  margin: 7px 0;
+  color: var(--teal-deep);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.instrument-result p,
+.instrument-result a {
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.instrument-result p {
+  color: #657982;
+}
+
+.instrument-result .instrument-note {
+  padding: 8px;
+  border-radius: 7px;
+  background: #fff8e8;
+  color: #785f25;
+}
+
+.functional-tests {
+  margin-bottom: 18px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+}
+
+.functional-tests header {
+  margin-bottom: 14px;
+}
+
+.functional-tests .clinical-field > small,
+.functional-tests .clinical-field > a {
+  display: block;
+  margin: 4px 0 7px;
+  color: #71858e;
+  font-size: 8px;
+  line-height: 1.4;
+}
+
+.functional-tests .clinical-field > a {
+  color: var(--teal-deep);
+}
+
 .grip-groups {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1550,6 +1836,12 @@ button {
   padding: 0 6px;
   font-size: 10px;
   font-weight: 800;
+}
+
+.grip-attempt-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .criteria-list {
@@ -1946,6 +2238,22 @@ button {
   .grip-groups,
   .report-metrics {
     grid-template-columns: 1fr;
+  }
+
+  .clinical-guidance,
+  .instrument-body,
+  .instrument-item,
+  .suggestion-list {
+    grid-template-columns: 1fr;
+  }
+
+  .assessment-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .grip-attempt-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .clinical-report {
