@@ -11,8 +11,17 @@ import {
   metExercise,
   mifflin,
   nutritionEstimate,
-  scaleInterpretation,
 } from "@/modules/assessments/domain/clinical-calculations";
+import {
+  type FunctionalTestValues,
+  type InstrumentResponses,
+} from "@/modules/assessments/domain/assessment-instruments";
+import {
+  metActivityCatalog,
+  metCatalogReference,
+  recommendAssessments,
+} from "@/modules/assessments/domain/clinical-guidance";
+import { AssessmentPanel } from "@/modules/assessments/ui/assessment-panel";
 import {
   calculateAge,
   moduleKeys,
@@ -43,6 +52,20 @@ type Props = {
 };
 
 const num = (value: string | number | undefined) => Number(value) || 0;
+
+function savedData(patient: PatientRecord, moduleKey: ModuleKey) {
+  return patient.modules.find((item) => item.moduleKey === moduleKey)?.data ?? {};
+}
+
+function savedString(value: unknown, fallback = "") {
+  return typeof value === "string" || typeof value === "number" ? String(value) : fallback;
+}
+
+function sentence(value: string) {
+  const clean = value.trim().replace(/^•\s*/, "");
+  if (!clean) return "";
+  return /[.!?]$/.test(clean) ? clean : `${clean}.`;
+}
 
 function NumberField({
   label,
@@ -105,6 +128,10 @@ export function PatientWorkspace({
   onPatientChange,
   onToast,
 }: Props) {
+  const scaleData = savedData(patient, "scales");
+  const gripData = savedData(patient, "grip");
+  const metData = savedData(patient, "mets");
+  const reportData = savedData(patient, "report");
   const [active, setActive] = useState(initialModule);
   const [saving, setSaving] = useState(false);
   const [condition, setCondition] = useState("estable");
@@ -115,24 +142,30 @@ export function PatientWorkspace({
   const [stress, setStress] = useState("1");
   const [intake, setIntake] = useState("");
   const [output, setOutput] = useState("");
-  const [met, setMet] = useState("3");
-  const [minutes, setMinutes] = useState("30");
-  const [exercise, setExercise] = useState("Caminata terapéutica");
+  const [met, setMet] = useState(savedString(metData.met, "3"));
+  const [minutes, setMinutes] = useState(savedString(metData.minutes, "30"));
+  const [exercise, setExercise] = useState(savedString(metData.exercise, "Caminata terapéutica"));
+  const [selectedMetActivity, setSelectedMetActivity] = useState("custom");
   const [consumed, setConsumed] = useState("");
   const [required, setRequired] = useState(String(Math.round(num(weight) * 30)));
-  const [gripValues, setGripValues] = useState(["", "", "", "", "", ""]);
-  const [fried, setFried] = useState([false, false, false, false, false]);
-  const [professional, setProfessional] = useState("");
-  const [license, setLicense] = useState("");
-  const [scales, setScales] = useState<Record<string, string>>({
-    Barthel: "", Katz: "", Lawton: "", Tinetti: "", SPPB: "",
-    Downton: "", "MNA-SF": "", Yesavage: "", Pfeiffer: "",
+  const [gripValues, setGripValues] = useState<string[]>(() => {
+    const stored = Array.isArray(gripData.values) ? gripData.values : [];
+    return Array.from({ length: 10 }, (_, index) => savedString(stored[index]));
   });
-
-  const saved = useMemo(
-    () => new Map(patient.modules.map((item) => [item.moduleKey, item])),
-    [patient.modules],
+  const [fried, setFried] = useState([false, false, false, false, false]);
+  const [professional, setProfessional] = useState(savedString(reportData.professional));
+  const [license, setLicense] = useState(savedString(reportData.license));
+  const [instrumentResponses, setInstrumentResponses] = useState<InstrumentResponses>(() =>
+    scaleData.responses && typeof scaleData.responses === "object"
+      ? scaleData.responses as InstrumentResponses
+      : {},
   );
+  const [functionalTestValues, setFunctionalTestValues] = useState<FunctionalTestValues>(() =>
+    scaleData.testValues && typeof scaleData.testValues === "object"
+      ? scaleData.testValues as FunctionalTestValues
+      : {},
+  );
+
   const completed = new Set<ModuleKey>(["history", ...patient.modules.map((item) => item.moduleKey)]);
   const age = calculateAge(patient.birthDate) ?? 0;
   const nutrition = nutritionEstimate(num(weight), condition);
@@ -149,7 +182,24 @@ export function PatientWorkspace({
   const exerciseResult = metExercise(num(met), num(weight), num(minutes));
   const energy = energyBalance(num(consumed), num(required));
   const grip = gripAssessment(patient.sexAtBirth, gripValues.map(num));
+  const rightGrip = gripAssessment(patient.sexAtBirth, gripValues.slice(0, 5).map(num));
+  const leftGrip = gripAssessment(patient.sexAtBirth, gripValues.slice(5, 10).map(num));
   const frailty = friedAssessment(fried);
+  const clinicalSuggestions = useMemo(
+    () => recommendAssessments([
+      patient.medicalBackground.diagnoses,
+      patient.medicalBackground.comorbidities,
+      patient.reasonForConsult,
+      patient.fallHistory.context,
+    ].filter(Boolean).join(" ")),
+    [patient],
+  );
+  const narrativeFindings = patient.modules
+    .filter((item) => item.moduleKey !== "history" && item.moduleKey !== "report")
+    .map((item) => `${moduleLabels[moduleKeys.indexOf(item.moduleKey)]}: ${sentence(item.interpretation)}`);
+  const narrativeRecommendations = patient.modules
+    .filter((item) => item.moduleKey !== "report" && item.recommendation)
+    .map((item) => sentence(item.recommendation));
 
   async function save(
     moduleKey: ModuleKey,
@@ -199,23 +249,6 @@ export function PatientWorkspace({
     }
     onDeleted(patient.id);
     onToast("El registro de prueba y todos sus módulos fueron eliminados.");
-  }
-
-  function saveScales() {
-    const interpretations = Object.entries(scales).map(([name, raw]) => {
-      if (name === "Katz") {
-        return `${name}: ${raw ? `categoría ${raw}` : "sin registrar"}`;
-      }
-      return `${name}: ${raw === "" ? "sin registrar" : scaleInterpretation(name, num(raw))}`;
-    });
-    const filled = Object.values(scales).filter((value) => value !== "").length;
-    void save(
-      "scales",
-      scales,
-      `${filled}/9 escalas registradas`,
-      interpretations.join(" · "),
-      "Integrar los resultados con marcha, AVD, cognición, ánimo y riesgo de caídas; confirmar hallazgos con juicio clínico.",
-    );
   }
 
   const sourceNote = (
@@ -273,30 +306,18 @@ export function PatientWorkspace({
             )}
 
             {active === 1 && (
-              <Module title="Escalas y test geriátricos" subtitle="Registra el puntaje total obtenido por el profesional">
-                <div className="clinical-grid three">
-                  {[
-                    ["Barthel", 0, 100], ["Lawton", 0, 8], ["Tinetti", 0, 28],
-                    ["SPPB", 0, 12], ["Downton", 0, 11], ["MNA-SF", 0, 14],
-                    ["Yesavage", 0, 15], ["Pfeiffer", 0, 10],
-                  ].map(([name, min, max]) => (
-                    <NumberField key={String(name)} label={`${name} (${min}–${max})`} min={Number(min)} max={Number(max)} value={scales[String(name)]} onChange={(value) => setScales((current) => ({ ...current, [String(name)]: value }))} />
-                  ))}
-                  <label className="clinical-field">
-                    <span>Katz (categoría A–G)</span>
-                    <select value={scales.Katz} onChange={(event) => setScales((current) => ({ ...current, Katz: event.target.value }))}>
-                      <option value="">Seleccionar</option>
-                      {"ABCDEFG".split("").map((value) => <option key={value}>{value}</option>)}
-                    </select>
-                  </label>
-                </div>
-                <div className="interpretation-list">
-                  {Object.entries(scales).map(([name, value]) => value !== "" && (
-                    <p key={name}><strong>{name}:</strong> {name === "Katz" ? `Categoría ${value}; interpretar según las AVD afectadas.` : scaleInterpretation(name, num(value))}</p>
-                  ))}
-                </div>
-                {sourceNote}
-                <button className="primary-button" disabled={saving} onClick={saveScales} type="button">Guardar escalas</button>
+              <Module title="Escalas y test geriátricos" subtitle="Aplicación guiada, puntuación automática y selección clínica asistida">
+                <AssessmentPanel
+                  onResponsesChange={setInstrumentResponses}
+                  onSave={(data, scoreText, interpretation, recommendation) =>
+                    void save("scales", data, scoreText, interpretation, recommendation)
+                  }
+                  onTestValuesChange={setFunctionalTestValues}
+                  responses={instrumentResponses}
+                  saving={saving}
+                  suggestions={clinicalSuggestions}
+                  testValues={functionalTestValues}
+                />
               </Module>
             )}
 
@@ -347,16 +368,40 @@ export function PatientWorkspace({
             )}
 
             {active === 5 && (
-              <Module title="Sistema energético y METs" subtitle="Carga estimada de la actividad terapéutica">
+              <Module title="Sistema energético y METs" subtitle="Catálogo de actividades para personas mayores y carga terapéutica">
                 <div className="clinical-grid">
-                  <label className="clinical-field"><span>Actividad</span><input value={exercise} onChange={(event) => setExercise(event.target.value)} /></label>
+                  <label className="clinical-field">
+                    <span>Actividad de referencia</span>
+                    <select
+                      onChange={(event) => {
+                        const id = event.target.value;
+                        setSelectedMetActivity(id);
+                        const selected = metActivityCatalog.find((item) => item.id === id);
+                        if (selected) {
+                          setExercise(selected.name);
+                          setMet(String(selected.met));
+                        }
+                      }}
+                      value={selectedMetActivity}
+                    >
+                      <option value="custom">Actividad personalizada</option>
+                      {metActivityCatalog.map((item) => (
+                        <option key={item.id} value={item.id}>{item.category} · {item.name} · {item.met} MET60+</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="clinical-field"><span>Descripción de la actividad</span><input value={exercise} onChange={(event) => { setExercise(event.target.value); setSelectedMetActivity("custom"); }} /></label>
                   <NumberField label="Intensidad" suffix="MET" value={met} onChange={setMet} />
                   <NumberField label="Duración" suffix="min" value={minutes} onChange={setMinutes} />
                   <NumberField label="Peso" suffix="kg" value={weight} onChange={setWeight} />
                 </div>
                 <div className="summary-grid two"><ResultCard title="Intensidad" value={exerciseResult.intensity} interpretation={`${met} MET`} /><ResultCard title="Consumo estimado" value={`${exerciseResult.calories} kcal`} interpretation={`${minutes} minutos de ${exercise}`} /></div>
+                <p className="evidence-note">
+                  Catálogo: <a href={metCatalogReference.url} rel="noreferrer" target="_blank">{metCatalogReference.label}</a>
+                  {" "}La fórmula de gasto calórico permanece sin cambios hasta incorporar el protocolo que proporcionará el responsable del proyecto.
+                </p>
                 {sourceNote}
-                <button className="primary-button" disabled={saving} onClick={() => void save("mets", { exercise, met: num(met), minutes: num(minutes), weight: num(weight), ...exerciseResult }, `${met} MET · ${exerciseResult.calories} kcal`, `${exerciseResult.intensity} para la actividad registrada.`, "Monitorizar respuesta cardiovascular, síntomas y esfuerzo percibido durante la sesión.")} type="button">Guardar actividad</button>
+                <button className="primary-button" disabled={saving} onClick={() => void save("mets", { activityId: selectedMetActivity, exercise, met: num(met), minutes: num(minutes), weight: num(weight), ...exerciseResult }, `${met} MET · ${exerciseResult.calories} kcal`, `${exerciseResult.intensity} para la actividad registrada.`, "Monitorizar respuesta cardiovascular, síntomas y esfuerzo percibido durante la sesión.")} type="button">Guardar actividad</button>
               </Module>
             )}
 
@@ -369,15 +414,19 @@ export function PatientWorkspace({
             )}
 
             {active === 7 && (
-              <Module title="Fuerza de agarre" subtitle="Tres intentos por mano; se utiliza el mejor valor">
+              <Module title="Fuerza de agarre" subtitle="Cinco intentos por mano; se conserva el mejor valor de cada lado">
                 <div className="grip-groups">
                   {["Mano derecha", "Mano izquierda"].map((hand, handIndex) => (
-                    <fieldset key={hand}><legend>{hand}</legend><div className="clinical-grid three">{[0, 1, 2].map((attempt) => { const index = handIndex * 3 + attempt; return <NumberField key={attempt} label={`Intento ${attempt + 1}`} suffix="kg" value={gripValues[index]} onChange={(value) => setGripValues((current) => current.map((item, itemIndex) => itemIndex === index ? value : item))} />; })}</div></fieldset>
+                    <fieldset key={hand}><legend>{hand}</legend><div className="grip-attempt-grid">{[0, 1, 2, 3, 4].map((attempt) => { const index = handIndex * 5 + attempt; return <NumberField key={attempt} label={`Intento ${attempt + 1}`} suffix="kg" value={gripValues[index]} onChange={(value) => setGripValues((current) => current.map((item, itemIndex) => itemIndex === index ? value : item))} />; })}</div></fieldset>
                   ))}
                 </div>
-                <div className="summary-grid two"><ResultCard title="Mejor registro" value={`${grip.best} kg`} interpretation={`Punto de corte: ${grip.cutoff} kg`} /><ResultCard title="Clasificación" value={grip.best < grip.cutoff ? "Fuerza reducida" : "Sobre punto de corte"} interpretation={grip.interpretation} /></div>
+                <div className="summary-grid three">
+                  <ResultCard title="Mejor mano derecha" value={`${rightGrip.best} kg`} interpretation="Mejor valor de cinco intentos" />
+                  <ResultCard title="Mejor mano izquierda" value={`${leftGrip.best} kg`} interpretation="Mejor valor de cinco intentos" />
+                  <ResultCard title="Clasificación global" value={grip.best < grip.cutoff ? "Fuerza reducida" : "Sobre punto de corte"} interpretation={`${grip.interpretation} Punto de corte actual: ${grip.cutoff} kg.`} />
+                </div>
                 {sourceNote}
-                <button className="primary-button" disabled={saving} onClick={() => void save("grip", { values: gripValues.map(num), ...grip }, `${grip.best} kg`, grip.interpretation, "Prescribir fuerza progresiva individualizada y correlacionar con desempeño físico.")} type="button">Guardar dinamometría</button>
+                <button className="primary-button" disabled={saving} onClick={() => void save("grip", { values: gripValues.map(num), rightBest: rightGrip.best, leftBest: leftGrip.best, ...grip }, `Derecha ${rightGrip.best} kg · Izquierda ${leftGrip.best} kg`, grip.interpretation, "Prescribir fuerza progresiva individualizada y correlacionar con desempeño físico.")} type="button">Guardar dinamometría</button>
               </Module>
             )}
 
@@ -400,20 +449,33 @@ export function PatientWorkspace({
                   <h2>{patient.firstNames} {patient.lastNames}</h2>
                   <p className="report-meta">{patient.patientCode} · {patient.nationalId} · {age} años · Fecha: {new Date().toLocaleDateString("es-EC")}</p>
                   <ReportSection title="Perfil e historia clínica">
-                    <p><strong>Motivo:</strong> {patient.reasonForConsult}</p>
-                    <p><strong>Diagnósticos:</strong> {patient.medicalBackground.diagnoses || "No registrados"}</p>
-                    <p><strong>Objetivo funcional:</strong> {patient.functionalGoals || "No registrado"}</p>
+                    <p>
+                      Se realizó la Valoración Integral Geriátrica de {patient.firstNames} {patient.lastNames},
+                      paciente de {age} años, quien consulta por {patient.reasonForConsult.toLowerCase()}.
+                      {patient.medicalBackground.diagnoses
+                        ? ` En el expediente constan los siguientes diagnósticos o antecedentes relevantes: ${patient.medicalBackground.diagnoses}.`
+                        : " No se registraron diagnósticos médicos adicionales en la historia clínica."}
+                      {patient.functionalGoals
+                        ? ` El objetivo funcional expresado es ${patient.functionalGoals.toLowerCase()}.`
+                        : " El objetivo funcional específico permanece pendiente de documentación."}
+                      {patient.fallHistory.fallsLastYear > 0
+                        ? ` Durante el último año se reportaron ${patient.fallHistory.fallsLastYear} caída(s), dato que debe integrarse al análisis de seguridad y movilidad.`
+                        : " No se reportaron caídas durante el último año."}
+                    </p>
                   </ReportSection>
-                  <div className="report-metrics">
-                    {(["nutrition", "grip", "frailty", "scales"] as ModuleKey[]).map((key) => (
-                      <div key={key}><small>{moduleLabels[moduleKeys.indexOf(key)]}</small><strong>{saved.get(key)?.scoreText || "Pendiente"}</strong><span>{saved.get(key)?.interpretation || "Módulo aún no guardado."}</span></div>
-                    ))}
-                  </div>
-                  <ReportSection title="Diagnóstico funcional fisioterapéutico consolidado">
-                    {patient.modules.length ? patient.modules.filter((item) => item.moduleKey !== "report").map((item) => <p key={item.moduleKey}><strong>{moduleLabels[moduleKeys.indexOf(item.moduleKey)]}:</strong> {item.interpretation}</p>) : <p>Complete y guarde los módulos para construir el diagnóstico consolidado.</p>}
+                  <ReportSection title="Síntesis de la valoración funcional">
+                    <p>
+                      {narrativeFindings.length
+                        ? `Los módulos completados muestran los siguientes hallazgos: ${narrativeFindings.join(" ")}`
+                        : "Todavía no se han guardado resultados suficientes para construir una síntesis funcional. Complete las valoraciones correspondientes antes de emitir el documento."}
+                    </p>
                   </ReportSection>
                   <ReportSection title="Conclusiones y recomendaciones">
-                    {patient.modules.filter((item) => item.recommendation).map((item) => <p key={item.moduleKey}>• {item.recommendation}</p>)}
+                    <p>
+                      {narrativeRecommendations.length
+                        ? `De acuerdo con los hallazgos registrados y sujeto a confirmación profesional, se recomienda lo siguiente: ${narrativeRecommendations.join(" ")}`
+                        : "Las conclusiones y recomendaciones se generarán cuando el profesional complete y guarde los módulos clínicos."}
+                    </p>
                   </ReportSection>
                   <div className="report-signature"><div><span>{professional || "Nombre del profesional"}</span><small>Fisioterapeuta · {license || "Registro profesional"}</small></div><div><span>Firma</span><small>Fecha y sello</small></div></div>
                   <p className="report-disclaimer">Documento de apoyo a la decisión clínica. Los cálculos y clasificaciones requieren confirmación profesional y no constituyen un diagnóstico médico autónomo.</p>
