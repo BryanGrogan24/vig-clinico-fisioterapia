@@ -15,10 +15,40 @@ export function bmiInterpretation(value: number) {
   return "IMC elevado; interpretar junto con composición corporal y estado funcional.";
 }
 
-export function nutritionEstimate(weightKg: number, condition: string) {
+export function caloricRequirement(
+  sex: string,
+  weightKg: number,
+  heightCm: number,
+  age: number,
+) {
+  if (weightKg <= 0 || heightCm <= 0 || age <= 0) return 0;
+
+  const common = 10 * weightKg + 6.25 * heightCm - 5 * age;
+  if (sex === "Masculino") return round(common + 5, 0);
+  if (sex === "Femenino") return round(common - 161, 0);
+  return 0;
+}
+
+export function caloricFormula(sex: string) {
+  if (sex === "Masculino") {
+    return "10 x peso (kg) + 6.25 x altura (cm) - 5 x edad (años) + 5";
+  }
+  if (sex === "Femenino") {
+    return "10 x peso (kg) + 6.25 x altura (cm) - 5 x edad (años) - 161";
+  }
+  return "Requiere sexo masculino o femenino para aplicar la fórmula indicada.";
+}
+
+export function nutritionEstimate(
+  sex: string,
+  weightKg: number,
+  heightCm: number,
+  age: number,
+  condition: string,
+) {
   const proteinFactor = condition === "aguda" ? 1.5 : condition === "cronica" ? 1.2 : 1;
   return {
-    calories: round(weightKg * 30, 0),
+    calories: caloricRequirement(sex, weightKg, heightCm, age),
     protein: round(weightKg * proteinFactor, 0),
     proteinFactor,
   };
@@ -32,9 +62,8 @@ export function mifflin(
   activityFactor: number,
   stressFactor: number,
 ) {
-  const offset = sex === "Masculino" ? 5 : -161;
-  const basal = 10 * weightKg + 6.25 * heightCm - 5 * age + offset;
-  return { basal: round(basal, 0), total: round(basal * activityFactor * stressFactor, 0) };
+  const basal = caloricRequirement(sex, weightKg, heightCm, age);
+  return { basal, total: round(basal * activityFactor * stressFactor, 0) };
 }
 
 export function hydration(weightKg: number, intakeMl: number, outputMl: number) {
@@ -89,3 +118,4 @@ export function scaleInterpretation(name: string, score: number) {
   };
   return rules[name]?.(score) ?? "Registrar interpretación profesional.";
 }
+
