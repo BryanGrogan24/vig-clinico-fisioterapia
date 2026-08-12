@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   bmi,
   bmiInterpretation,
+  caloricFormula,
   energyBalance,
   friedAssessment,
   gripAssessment,
@@ -147,7 +148,6 @@ export function PatientWorkspace({
   const [exercise, setExercise] = useState(savedString(metData.exercise, "Caminata terapéutica"));
   const [selectedMetActivity, setSelectedMetActivity] = useState("custom");
   const [consumed, setConsumed] = useState("");
-  const [required, setRequired] = useState(String(Math.round(num(weight) * 30)));
   const [gripValues, setGripValues] = useState<string[]>(() => {
     const stored = Array.isArray(gripData.values) ? gripData.values : [];
     return Array.from({ length: 10 }, (_, index) => savedString(stored[index]));
@@ -168,7 +168,13 @@ export function PatientWorkspace({
 
   const completed = new Set<ModuleKey>(["history", ...patient.modules.map((item) => item.moduleKey)]);
   const age = calculateAge(patient.birthDate) ?? 0;
-  const nutrition = nutritionEstimate(num(weight), condition);
+  const nutrition = nutritionEstimate(
+    patient.sexAtBirth,
+    num(weight),
+    num(height),
+    age,
+    condition,
+  );
   const patientBmi = bmi(num(weight), num(height));
   const metabolism = mifflin(
     patient.sexAtBirth,
@@ -180,7 +186,8 @@ export function PatientWorkspace({
   );
   const fluid = hydration(num(weight), num(intake), num(output));
   const exerciseResult = metExercise(num(met), num(weight), num(minutes));
-  const energy = energyBalance(num(consumed), num(required));
+  const requiredCalories = nutrition.calories;
+  const energy = energyBalance(num(consumed), requiredCalories);
   const grip = gripAssessment(patient.sexAtBirth, gripValues.map(num));
   const rightGrip = gripAssessment(patient.sexAtBirth, gripValues.slice(0, 5).map(num));
   const leftGrip = gripAssessment(patient.sexAtBirth, gripValues.slice(5, 10).map(num));
@@ -332,11 +339,11 @@ export function PatientWorkspace({
                 <div className="summary-grid">
                   <ResultCard title="IMC" value={`${patientBmi} kg/m²`} interpretation={bmiInterpretation(patientBmi)} />
                   <ResultCard title="Proteína estimada" value={`${nutrition.protein} g/día`} interpretation={`${nutrition.proteinFactor} g/kg/día según condición seleccionada`} />
-                  <ResultCard title="Energía estimada" value={`${nutrition.calories} kcal/día`} interpretation="Referencia inicial de 30 kcal/kg/día" />
+                  <ResultCard title="Requerimiento calórico" value={`${nutrition.calories} kcal/día`} interpretation={caloricFormula(patient.sexAtBirth)} />
                   <ResultCard title="Masa muscular" value={num(calf) && num(calf) < 31 ? "Señal de riesgo" : num(calf) ? "Sin señal por perímetro" : "Pendiente"} interpretation="Pantorrilla <31 cm requiere ampliar valoración nutricional y muscular." />
                 </div>
                 {sourceNote}
-                <button className="primary-button" disabled={saving} onClick={() => void save("nutrition", { weight: num(weight), height: num(height), calf: num(calf), condition, bmi: patientBmi, ...nutrition }, `${patientBmi} kg/m²`, bmiInterpretation(patientBmi), "Combinar ejercicio de fuerza progresivo con soporte nutricional coordinado cuando exista riesgo.")} type="button">Guardar nutrición</button>
+                <button className="primary-button" disabled={saving} onClick={() => void save("nutrition", { sexAtBirth: patient.sexAtBirth, age, weight: num(weight), height: num(height), calf: num(calf), condition, formula: caloricFormula(patient.sexAtBirth), bmi: patientBmi, ...nutrition }, `${patientBmi} kg/m²`, bmiInterpretation(patientBmi), "Combinar ejercicio de fuerza progresivo con soporte nutricional coordinado cuando exista riesgo.")} type="button">Guardar nutrición</button>
               </Module>
             )}
 
@@ -348,9 +355,9 @@ export function PatientWorkspace({
                   <label className="clinical-field"><span>Factor de actividad</span><select value={activity} onChange={(event) => setActivity(event.target.value)}><option value="1.2">1.20 Sedentario</option><option value="1.3">1.30 Ligero</option><option value="1.5">1.50 Moderado</option><option value="1.7">1.70 Alto</option></select></label>
                   <label className="clinical-field"><span>Factor de estrés</span><select value={stress} onChange={(event) => setStress(event.target.value)}><option value="1">1.00 Sin estrés adicional</option><option value="1.1">1.10 Leve</option><option value="1.2">1.20 Moderado</option><option value="1.3">1.30 Alto</option></select></label>
                 </div>
-                <div className="summary-grid two"><ResultCard title="Metabolismo basal" value={`${metabolism.basal} kcal/día`} interpretation="Estimación en reposo" /><ResultCard title="Gasto energético total" value={`${metabolism.total} kcal/día`} interpretation="Incluye actividad y estrés seleccionados" /></div>
+                <div className="summary-grid two"><ResultCard title="Metabolismo basal" value={`${metabolism.basal} kcal/día`} interpretation={caloricFormula(patient.sexAtBirth)} /><ResultCard title="Gasto energético total" value={`${metabolism.total} kcal/día`} interpretation="Requerimiento basal multiplicado por actividad y estrés" /></div>
                 {sourceNote}
-                <button className="primary-button" disabled={saving} onClick={() => void save("metabolism", { activity: num(activity), stress: num(stress), ...metabolism }, `${metabolism.total} kcal/día`, "Gasto energético total estimado.", "Ajustar con evolución de peso, ingesta y tolerancia al ejercicio.")} type="button">Guardar metabolismo</button>
+                <button className="primary-button" disabled={saving} onClick={() => void save("metabolism", { sexAtBirth: patient.sexAtBirth, age, weight: num(weight), height: num(height), formula: caloricFormula(patient.sexAtBirth), activity: num(activity), stress: num(stress), ...metabolism }, `${metabolism.total} kcal/día`, "Gasto energético total estimado.", "Ajustar con evolución de peso, ingesta y tolerancia al ejercicio.")} type="button">Guardar metabolismo</button>
               </Module>
             )}
 
@@ -407,9 +414,9 @@ export function PatientWorkspace({
 
             {active === 6 && (
               <Module title="Consumo y balance energético" subtitle="Comparación entre ingesta y requerimiento">
-                <div className="clinical-grid two"><NumberField label="Consumo diario" suffix="kcal" value={consumed} onChange={setConsumed} /><NumberField label="Requerimiento estimado" suffix="kcal" value={required} onChange={setRequired} /></div>
+                <div className="clinical-grid two"><NumberField label="Consumo diario" suffix="kcal" value={consumed} onChange={setConsumed} /><ResultCard title="Requerimiento automático" value={`${requiredCalories} kcal/día`} interpretation={caloricFormula(patient.sexAtBirth)} /></div>
                 <div className="summary-grid three"><ResultCard title="Consumo" value={`${energy.percentage}%`} interpretation="Porcentaje del requerimiento" /><ResultCard title="Diferencia" value={`${energy.difference} kcal`} interpretation="Consumo menos requerimiento" /><ResultCard title="Clasificación" value={energy.status} interpretation="Rango neutro: 90–110%" /></div>
-                <button className="primary-button" disabled={saving} onClick={() => void save("energy", { consumed: num(consumed), required: num(required), ...energy }, `${energy.percentage}% · ${energy.status}`, `Balance energético: ${energy.status}.`, energy.status === "Déficit" ? "Coordinar soporte nutricional y graduar la carga de rehabilitación." : "Mantener vigilancia de tolerancia, peso y composición corporal.")} type="button">Guardar balance</button>
+                <button className="primary-button" disabled={saving} onClick={() => void save("energy", { consumed: num(consumed), required: requiredCalories, ...energy }, `${energy.percentage}% · ${energy.status}`, `Balance energético: ${energy.status}.`, energy.status === "Déficit" ? "Coordinar soporte nutricional y graduar la carga de rehabilitación." : "Mantener vigilancia de tolerancia, peso y composición corporal.")} type="button">Guardar balance</button>
               </Module>
             )}
 
@@ -508,3 +515,4 @@ function InfoBlock({ title, value }: { title: string; value: string }) {
 function ReportSection({ title, children }: { title: string; children: React.ReactNode }) {
   return <section className="report-section"><h3>{title}</h3>{children}</section>;
 }
+
