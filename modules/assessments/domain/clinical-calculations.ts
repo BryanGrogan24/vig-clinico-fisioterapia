@@ -118,4 +118,3 @@ export function scaleInterpretation(name: string, score: number) {
   };
   return rules[name]?.(score) ?? "Registrar interpretación profesional.";
 }
-

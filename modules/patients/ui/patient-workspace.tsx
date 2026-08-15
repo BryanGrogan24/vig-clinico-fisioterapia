@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   bmi,
   bmiInterpretation,
@@ -29,6 +29,10 @@ import {
   type ModuleKey,
   type PatientRecord,
 } from "../domain/patient";
+import {
+  createClinicalReportFile,
+  type ClinicalReportMode,
+} from "./clinical-report-pdf";
 
 export const moduleLabels = [
   "Historia clínica",
@@ -155,6 +159,11 @@ export function PatientWorkspace({
   const [fried, setFried] = useState([false, false, false, false, false]);
   const [professional, setProfessional] = useState(savedString(reportData.professional));
   const [license, setLicense] = useState(savedString(reportData.license));
+  const [reportPreview, setReportPreview] = useState<{
+    url: string;
+    fileName: string;
+    mode: ClinicalReportMode;
+  } | null>(null);
   const [instrumentResponses, setInstrumentResponses] = useState<InstrumentResponses>(() =>
     scaleData.responses && typeof scaleData.responses === "object"
       ? scaleData.responses as InstrumentResponses
@@ -207,6 +216,27 @@ export function PatientWorkspace({
   const narrativeRecommendations = patient.modules
     .filter((item) => item.moduleKey !== "report" && item.recommendation)
     .map((item) => sentence(item.recommendation));
+
+  useEffect(() => () => {
+    if (reportPreview) URL.revokeObjectURL(reportPreview.url);
+  }, [reportPreview]);
+
+  function openReportPreview(mode: ClinicalReportMode) {
+    const report = createClinicalReportFile(
+      patient,
+      narrativeFindings,
+      narrativeRecommendations,
+      professional,
+      license,
+      mode,
+    );
+    const nextPreview = {
+      url: URL.createObjectURL(report.blob),
+      fileName: report.fileName,
+      mode,
+    };
+    setReportPreview(nextPreview);
+  }
 
   async function save(
     moduleKey: ModuleKey,
@@ -493,13 +523,33 @@ export function PatientWorkspace({
                 </div>
                 <div className="report-actions no-print">
                   <button className="secondary-button" disabled={saving} onClick={() => void save("report", { professional, license }, "Informe preparado", "Expediente consolidado para revisión y firma.", "Revisar cada hallazgo antes de emitir el informe.")} type="button">Guardar preparación</button>
-                  <button className="primary-button" onClick={() => window.print()} type="button">Generar / guardar PDF</button>
+                  <button className="secondary-button" onClick={() => openReportPreview("summary")} type="button">Informe resumido</button>
+                  <button className="primary-button" onClick={() => openReportPreview("complete")} type="button">Informe completo</button>
                 </div>
               </Module>
             )}
           </main>
         </div>
       </section>
+      {reportPreview && (
+        <div className="pdf-preview-backdrop" role="dialog" aria-modal="true" aria-label="Vista previa del informe PDF">
+          <section className="pdf-preview-dialog">
+            <header>
+              <div>
+                <small>INFORME FINAL</small>
+                <h3>{reportPreview.mode === "complete" ? "Informe clínico completo" : "Informe clínico resumido"}</h3>
+                <p>Vista previa. Revisa el documento antes de descargarlo.</p>
+              </div>
+              <button className="close-button" onClick={() => setReportPreview(null)} type="button" aria-label="Cerrar vista previa">×</button>
+            </header>
+            <iframe src={reportPreview.url} title={`Informe PDF de ${patient.firstNames} ${patient.lastNames}`} />
+            <footer>
+              <button className="secondary-button" onClick={() => setReportPreview(null)} type="button">Cerrar</button>
+              <a className="primary-button" href={reportPreview.url} download={reportPreview.fileName}>Descargar PDF</a>
+            </footer>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
@@ -515,4 +565,3 @@ function InfoBlock({ title, value }: { title: string; value: string }) {
 function ReportSection({ title, children }: { title: string; children: React.ReactNode }) {
   return <section className="report-section"><h3>{title}</h3>{children}</section>;
 }
-

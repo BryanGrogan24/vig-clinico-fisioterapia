@@ -81,4 +81,3 @@ test("simula dos pacientes geriátricos de prueba de principio a fin", () => {
     coverage: 100,
   });
 });
-

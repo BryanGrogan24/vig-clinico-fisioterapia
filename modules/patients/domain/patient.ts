@@ -54,6 +54,10 @@ export type PatientSummary = {
   sexAtBirth: string;
   reasonForConsult: string;
   createdAt: string;
+  moduleCount: number;
+  completedModules: ModuleKey[];
+  risks: string[];
+  lastAssessmentAt: string;
 };
 
 export type PatientRecord = PatientSummary & {

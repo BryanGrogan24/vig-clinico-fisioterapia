@@ -44,6 +44,10 @@ type ModuleRow = {
   updated_at: string;
 };
 
+type ModuleDashboardRow = Pick<ModuleRow, "module_key" | "interpretation" | "updated_at"> & {
+  patient_id: string;
+};
+
 const summaryColumns = [
   "id",
   "patient_code",
@@ -91,17 +95,59 @@ function toSummary(row: PatientRow): PatientSummary {
     sexAtBirth: row.sex_at_birth,
     reasonForConsult: row.reason_for_consult,
     createdAt: row.created_at,
+    moduleCount: 0,
+    completedModules: [],
+    risks: [],
+    lastAssessmentAt: row.created_at,
   };
+}
+
+function dashboardRisks(rows: ModuleDashboardRow[]) {
+  const risks = new Set<string>();
+  for (const row of rows) {
+    const text = row.interpretation
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+    if (row.module_key === "scales" && text.includes("riesgo") && text.includes("caida")) risks.add("Riesgo de caída");
+    if (row.module_key === "grip" && /(dinapenia|fuerza muscular reducida|fuerza reducida)/.test(text)) risks.add("Dinapenia");
+    if (row.module_key === "nutrition" && /(riesgo|malnutricion|bajo peso)/.test(text)) risks.add("Riesgo nutricional");
+    if (row.module_key === "frailty" && /(pre-fragil|fragil)/.test(text)) risks.add("Fragilidad");
+  }
+  return [...risks];
 }
 
 export async function listPatients(
   accessToken: string,
 ): Promise<PatientSummary[]> {
-  const rows = await supabaseRest<PatientRow[]>(
-    accessToken,
-    `patients?select=${summaryColumns}&deleted_at=is.null&order=created_at.desc&limit=100`,
-  );
-  return rows.map(toSummary);
+  const [rows, moduleRows] = await Promise.all([
+    supabaseRest<PatientRow[]>(
+      accessToken,
+      `patients?select=${summaryColumns}&deleted_at=is.null&order=created_at.desc&limit=100`,
+    ),
+    supabaseRest<ModuleDashboardRow[]>(
+      accessToken,
+      "module_results?select=patient_id,module_key,interpretation,updated_at&order=updated_at.desc&limit=2000",
+    ),
+  ]);
+  const modulesByPatient = new Map<string, ModuleDashboardRow[]>();
+  for (const moduleRow of moduleRows) {
+    const current = modulesByPatient.get(moduleRow.patient_id) ?? [];
+    current.push(moduleRow);
+    modulesByPatient.set(moduleRow.patient_id, current);
+  }
+  return rows.map((row) => {
+    const summary = toSummary(row);
+    const patientModules = modulesByPatient.get(row.id) ?? [];
+    const completedModules = [...new Set(patientModules.map((item) => item.module_key))];
+    return {
+      ...summary,
+      moduleCount: completedModules.length,
+      completedModules,
+      risks: dashboardRisks(patientModules),
+      lastAssessmentAt: patientModules[0]?.updated_at ?? row.created_at,
+    };
+  });
 }
 
 export async function insertPatient(
@@ -285,4 +331,3 @@ export async function deletePatient(
   );
   return rows.length > 0;
 }
-
